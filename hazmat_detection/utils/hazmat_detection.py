@@ -3,9 +3,21 @@ Usage of the model with the camera, to check if model correctly detects the obje
 '''
 from ultralytics import YOLO
 import cv2
+import torch
+
+#select correct device
+if torch.cuda.is_available():
+    print("Cuda")
+    device = torch.device("cuda")
+elif torch.backends.mps.is_available():
+    print("Cuda not available, use mps")
+    device = torch.device("mps")
+else:
+    print("Use CPU")
+    device = torch.device("cpu")
 
 # Load YOLO model
-model = YOLO("../runs/detect/train/weights/best.pt")
+model = YOLO("hazmat_detection/runs/detect2/train/weights/best.pt")
 
 # Initialize webcam
 cap = cv2.VideoCapture(0)
@@ -16,8 +28,8 @@ while True:
         break
     
     # Convert frame to tensor
-    img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    results = model(img)
+    #img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    results = model(frame, device=device)
     
     # Process results
     for result in results:
