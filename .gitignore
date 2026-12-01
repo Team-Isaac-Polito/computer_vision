@@ -2,6 +2,8 @@
 hazmat_detection/utils/frequency_class.png
 .vs
 .vscode
+.env
+.DS_Store
 __pycache__/
 
 # Ignore everything in runs/detect except train/weights
@@ -9,3 +11,17 @@ object_detection/runs/detect/*
 !object_detection/runs/detect/train/
 object_detection/runs/detect/train/*
 !object_detection/runs/detect/train/weights/
+
+# Ignore dataset in hazmat detection but keep the directory
+hazmat_detection/dataset/*
+!hazmat_detection/dataset/.gitkeep
+
+# Ignore experiment artifacts, but allow weights in legacy and numbered runs.
+hazmat_detection/runs/*
+!hazmat_detection/runs/detect*/
+hazmat_detection/runs/detect*/*
+!hazmat_detection/runs/detect*/train/
+hazmat_detection/runs/detect*/train/*
+!hazmat_detection/runs/detect*/train/weights/
+!hazmat_detection/runs/detect*/train/args.yaml
+

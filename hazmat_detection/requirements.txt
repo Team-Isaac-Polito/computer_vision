@@ -4,3 +4,5 @@ pandas
 seaborn
 matplotlib
 opencv-python
+roboflow
+dotenv
