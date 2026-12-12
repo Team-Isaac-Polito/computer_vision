@@ -58,7 +58,10 @@ class DetectionManager(Node):
         super().__init__('detection_manager')
         # parameters
         self.declare_parameter('target_frame', 'map')
-        self.declare_parameter('csv_default_path', os.path.expanduser('~/reseq_detections.csv'))
+        self.declare_parameter(
+            'csv_default_path',
+            os.path.join(os.environ.get('RESEQ_MAPS_DIR', '/ros2_ws/maps'), 'detections.csv'),
+        )
         self.declare_parameter('tf_timeout_sec', 0.5)
         self.declare_parameter('f_x', 910.3245)
         self.declare_parameter('f_y', 909.7875)
@@ -115,6 +118,11 @@ class DetectionManager(Node):
             depth=5, reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST
         )
         text_qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
+        marker_qos = QoSProfile(
+            depth=10,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
 
         # publishers
         self.pub_mode = self.create_publisher(UInt8, '/detection/mode', qos_profile=mode_qos)
@@ -122,7 +130,7 @@ class DetectionManager(Node):
         self.pub_hazmat = self.create_publisher(String, '/hazmat_text', qos_profile=text_qos)
         self.pub_apriltag = self.create_publisher(String, '/apriltag_text', qos_profile=text_qos)
         self.pub_markers = self.create_publisher(
-            MarkerArray, '/detection/markers', qos_profile=text_qos
+            MarkerArray, '/detection/markers', qos_profile=marker_qos
         )
 
         # marker tracking
@@ -250,6 +258,7 @@ class DetectionManager(Node):
                         det_type=getattr(msg, 'type', 'object'),
                         name=getattr(msg, 'name', ''),
                         confidence=getattr(msg, 'confidence', 0.0),
+                        det_id=getattr(msg, 'detection', None),
                     )
                 else:
                     self.get_logger().warn(
@@ -292,17 +301,18 @@ class DetectionManager(Node):
             self.get_logger().error(f'error processing detection: {e}\n{traceback.format_exc()}')
 
     def _add_detection_marker(
-        self, point: PointStamped, det_type: str, name: str, confidence: float
+        self, point: PointStamped, det_type: str, name: str, confidence: float, det_id=None
     ):
         """Create a sphere + text marker pair at the detection's 3-D position."""
-        colour = _MARKER_COLORS.get(det_type.lower(), _MARKER_COLORS['object'])
+        det_type_norm = (det_type or 'object').lower()
+        colour = _MARKER_COLORS.get(det_type_norm, _MARKER_COLORS['object'])
         now = self.get_clock().now().to_msg()
 
         # Sphere marker
         sphere = Marker()
         sphere.header.frame_id = point.header.frame_id
         sphere.header.stamp = now
-        sphere.ns = 'detections'
+        sphere.ns = f'detections/{det_type_norm}'
         sphere.id = self._marker_id
         sphere.type = Marker.SPHERE
         sphere.action = Marker.ADD
@@ -327,7 +337,8 @@ class DetectionManager(Node):
         text.pose.orientation.w = 1.0
         text.scale.z = 0.12  # text height
         text.color = ColorRGBA(r=1.0, g=1.0, b=1.0, a=1.0)
-        label = f'{name}' if name else det_type
+        id_prefix = f'{det_id}:' if det_id is not None else ''
+        label = f'{id_prefix}{name}' if name else f'{id_prefix}{det_type}'
         if confidence > 0:
             label += f' ({confidence:.0%})'
         text.text = label
