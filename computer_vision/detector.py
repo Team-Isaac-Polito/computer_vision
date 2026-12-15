@@ -178,8 +178,7 @@ class Detector(Node):
         color_image_bgr = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
 
         # Prepare the 640x640 RGB input for YOLO models
-        img_rgb_for_yolo = cv2.cvtColor(color_image_bgr, cv2.COLOR_BGR2RGB)
-        img_rgb_for_yolo = cv2.resize(img_rgb_for_yolo, self.img_size)
+        img_rgb_for_yolo = cv2.resize(color_image_bgr, self.img_size)
 
         # Frame skipping: run CPU-heavy modules only every Nth frame.
         run_orient = self._frame_counter % self._orient_interval == 0
