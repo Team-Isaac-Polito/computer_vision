@@ -2,6 +2,33 @@ from glob import glob
 
 from setuptools import find_packages, setup
 
+import re
+from pathlib import Path
+
+#gets all the eligible runs, (detect, detect2, detect3 ...)
+def detection_weight_files(model_dir: str) -> list:
+    data_files = []
+
+    for run_dir in sorted(Path(model_dir, "runs").glob("detect*")):
+        if not re.fullmatch(r"detect[0-9]*", run_dir.name):
+            continue
+
+        weights_dir = run_dir / "train" / "weights"
+        checkpoint = weights_dir / "best.pt"
+        if not checkpoint.is_file():
+            continue
+
+        files = [str(checkpoint)]
+        engine = weights_dir / "best.engine"
+        if engine.is_file():
+            files.append(str(engine))
+
+        destination = f"share/{package_name}/{weights_dir.as_posix()}"
+        data_files.append((destination, files))
+
+    return data_files
+
+
 package_name = 'computer_vision'
 
 setup(
@@ -20,20 +47,8 @@ setup(
             f'share/{package_name}/detector_modules/models',
             glob('computer_vision/detector_modules/models/*'),
         ),
-        (
-            f'share/{package_name}/hazmat_detection/runs/detect/train/weights',
-            [
-                'hazmat_detection/runs/detect/train/weights/best.pt',
-                'hazmat_detection/runs/detect/train/weights/best.engine',
-            ],
-        ),
-        (
-            f'share/{package_name}/object_detection/runs/detect/train/weights',
-            [
-                'object_detection/runs/detect/train/weights/best.pt',
-                'object_detection/runs/detect/train/weights/best.engine',
-            ],
-        ),
+        *detection_weight_files("hazmat_detection"),
+        *detection_weight_files("object_detection")
     ],
     install_requires=['setuptools'],
     zip_safe=True,

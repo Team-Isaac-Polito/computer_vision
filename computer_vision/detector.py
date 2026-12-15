@@ -1,6 +1,8 @@
 # The comments in this file are now in English as requested.
 import os
 import traceback
+import re
+from pathlib import Path
 
 import cv2
 import rclpy
@@ -25,6 +27,23 @@ MODE_OFF = 0
 MODE_INITIALIZING = 1
 MODE_SENSOR_CRATE = 2
 MODE_MAPPING = 3
+
+#share_folder should be the models folder (hazmat_detection or object_detection)
+def _latest_checkpoint(share_folder: str) -> Path:
+    runs_dir = Path(share_folder) / "runs"
+    candidates = []
+
+    for run_dir in runs_dir.glob("detect*"):
+        match = re.fullmatch(r"detect([0-9]*)", run_dir.name)
+        checkpoint = run_dir / "train" / "weights" / "best.pt"
+        if match and checkpoint.is_file():
+            run_number = int(match.group(1) or "0")
+            candidates.append((run_number, checkpoint))
+
+    if not candidates:
+        raise FileNotFoundError(f"No best.pt checkpoint found under {runs_dir}")
+
+    return max(candidates, key=lambda candidate: candidate[0])[1]
 
 
 class Detector(Node):
@@ -86,9 +105,8 @@ class Detector(Node):
         # cost of ~2-5 min on Orin Nano).
         self.img_size = (640, 640)  # Standard YOLO input size
         share_folder = get_package_share_directory('computer_vision')
-        pt_path1 = f'{share_folder}/hazmat_detection/runs/detect/train/weights/best.pt'
-        pt_path2 = f'{share_folder}/object_detection/runs/detect/train/weights/best.pt'
-
+        pt_path1 = str(_latest_checkpoint(f"{share_folder}/hazmat_detection"))
+        pt_path2 = str(_latest_checkpoint(f"{share_folder}/object_detection"))
         self.model1 = self._load_model(pt_path1, 'hazmat')
         self.model2 = self._load_model(pt_path2, 'object')
 

@@ -15,9 +15,27 @@ The export takes ~2-5 minutes per model on an Orin Nano (FP16).
 import os
 import sys
 import time
-
+import re
+from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 from ultralytics import YOLO
+
+#share_folder should be the models folder (hazmat_detection or object_detection)
+def _latest_checkpoint(share_folder: str) -> Path:
+    runs_dir = Path(share_folder) / "runs"
+    candidates = []
+
+    for run_dir in runs_dir.glob("detect*"):
+        match = re.fullmatch(r"detect([0-9]*)", run_dir.name)
+        checkpoint = run_dir / "train" / "weights" / "best.pt"
+        if match and checkpoint.is_file():
+            run_number = int(match.group(1) or "0")
+            candidates.append((run_number, checkpoint))
+
+    if not candidates:
+        raise FileNotFoundError(f"No best.pt checkpoint found under {runs_dir}")
+
+    return max(candidates, key=lambda candidate: candidate[0])[1]
 
 
 def export_model(pt_path: str, name: str, half: bool = True) -> None:
@@ -50,8 +68,8 @@ def main() -> None:
         sys.exit(1)
 
     models = [
-        (f'{share}/hazmat_detection/runs/detect/train/weights/best.pt', 'hazmat'),
-        (f'{share}/object_detection/runs/detect/train/weights/best.pt', 'object'),
+        (f'{str(_latest_checkpoint(f"{share}/hazmat_detection"))}', 'hazmat'),
+        (f'{str(_latest_checkpoint(f"{share}/object_detection"))}', 'object'),
     ]
 
     for pt_path, name in models:
